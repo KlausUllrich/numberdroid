@@ -6,6 +6,21 @@ import { runInNewContext } from 'node:vm';
 const app = await readFile(new URL('../apps/studio-server/public/app.js', import.meta.url), 'utf8');
 const css = await readFile(new URL('../apps/studio-server/public/styles.css', import.meta.url), 'utf8');
 
+test('selecting a placed asset exposes mouse controls and keeps existing room edits', async () => {
+  const start = app.indexOf("if (action === 'placement-select') {");
+  const code = app.slice(start, app.indexOf("if (action === 'connector-select')", start));
+  const roomUi = { activeTool: 'SELECT', dockPanel: 'properties' };
+  let retained = false;
+  await runInNewContext(`(async () => { ${code} })()`, {
+    action: 'placement-select', state: { roomUi }, clearRoomPaletteAsset() {},
+    control: { dataset: { placementId: 'desk' }, closest: () => true },
+    renderWorkspace(options) { retained = options.preserveRoomDraft; },
+  });
+  assert.equal(roomUi.selectedPlacementId, 'desk');
+  assert.equal(roomUi.dockPanel, 'tool');
+  assert.equal(retained, true);
+});
+
 test('Room instructions name the cell tools and distinguish draft edits from saved state', () => {
   const source = app.slice(app.indexOf('function roomCanvasHintText'), app.indexOf('function roomControl'));
   const hint = (activeTool, lifecycle = 'DRAFT') => runInNewContext(`(${source})({ lifecycle: '${lifecycle}' }, null)`, { state: { roomUi: { activeTool } } });

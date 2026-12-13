@@ -35,6 +35,7 @@ type PlayerStyle = CSSProperties & { "--player-x": string; "--player-y": string;
 
 type Props = {
   meta: MetaState;
+  worldOverlay?: React.ReactNode;
   onMetaChange: (next: MetaState) => void;
   onEncounter: (encounter: EncounterConfig) => void;
   tacticalChallengeId?: TacticalChallengeId;
@@ -114,7 +115,7 @@ function nearestInteractable(meta: MetaState): Nearby {
   return best;
 }
 
-export function MetaGame({ meta, onMetaChange, onEncounter, tacticalChallengeId = "standard", paused = false }: Props) {
+export function MetaGame({ meta, onMetaChange, onEncounter, tacticalChallengeId = "standard", paused = false, worldOverlay }: Props) {
   const viewportRef = useRef<HTMLDivElement>(null);
   const worldRef = useRef<HTMLDivElement>(null);
   const playerRef = useRef<HTMLDivElement>(null);
@@ -658,6 +659,7 @@ export function MetaGame({ meta, onMetaChange, onEncounter, tacticalChallengeId 
           style={{ width: floor.width, height: floor.height }}
         >
           <FloorVisual floor={floor} />
+          {worldOverlay}
 
           {floor.rooms.map((room) => (
             <div key={room.id} className="zk-room-label" style={{ left: room.x + 14, top: room.y + 12 }}>

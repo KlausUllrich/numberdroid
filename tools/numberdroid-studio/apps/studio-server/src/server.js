@@ -104,6 +104,7 @@ const staticFiles = new Map([
   ['/o1b-backups-state.js', ['o1b-backups-state.js', 'text/javascript; charset=utf-8']],
   ['/remote-ui-mode.js', ['remote-ui-mode.js', 'text/javascript; charset=utf-8']],
   ['/room-preview-state.js', ['room-preview-state.js', 'text/javascript; charset=utf-8']],
+  ['/room-playtest.js', ['room-playtest.js', 'text/javascript; charset=utf-8']],
   ['/room-surface-editor.js', ['room-surface-editor.js', 'text/javascript; charset=utf-8']],
   ['/room-move-editor.js', ['room-move-editor.js', 'text/javascript; charset=utf-8']],
   ['/room-editor-draft.js', ['room-editor-draft.js', 'text/javascript; charset=utf-8']],

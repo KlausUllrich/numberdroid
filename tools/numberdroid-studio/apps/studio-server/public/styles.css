@@ -560,6 +560,8 @@ body[data-sources-workspace="true"] #workspace > .workspace-content { padding-to
 .room-shape-tools, .room-preview-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 7px; margin-top: 10px; }
 .room-placement-active, .room-resize-guidance { margin: 0; color: #cfe5dd; font-size: 10px; line-height: 1.5; }
 .room-preview-actions .room-placement-active { flex: 1 1 210px; }
+.room-preview-actions[data-room-playtest] .room-view-description { font-size: 13px; color: #cfe5dd; }
+.room-preview-actions[data-room-playtest] button { min-height: 40px; font-size: 14px; }
 .room-resize-guidance { margin-top: 9px; color: var(--muted); }
 .room-shape-summary { color: #cfe5dd; font-size: 10px; }
 .room-cell-legend { display: flex; flex-wrap: wrap; gap: 7px 10px; margin: 8px 0; color: var(--muted); font-size: 8px; }

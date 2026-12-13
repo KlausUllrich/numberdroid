@@ -43,9 +43,17 @@ See `docs/README.md` for the current index.
 ## Development
 
 ```bash
-npm install
+npm ci
 npm run dev
 ```
+
+Choose **Prolog ausprobieren** from the title menu to try the optional Transfer Ship story. Chapters run in memory without a player profile. The existing campaign and normal profile flow remain available.
+
+- `?prologue=1` opens the story directly.
+- `?floor=studio-room` imports a local SceneFoundry room for movement tests.
+- `npm run build:offline` creates a self-contained folder in `dist/offline`. Open `Prolog.html`, `Raumtest.html` or `Numberdroid.html` with that folder intact. Run this after the production build, which replaces `dist`.
+
+See the [playtest and authoring guide](docs/planning/SCENEFOUNDRY_PLAYTEST.md) for the temporary family room, project boundaries and next priorities.
 
 Validation:
 

@@ -79,6 +79,9 @@ export function TitleScreen({ profiles, activeProfile, onContinue, onCycleProfil
           <small>{hasProfiles ? "WEITERER SPIELER" : "LOS GEHT'S"}</small>
           <b>NEUES PROFIL</b>
         </button>
+        <button className="nd-menu-secondary compact" onClick={() => window.location.assign("?prologue=1")}>
+          PROLOG AUSPROBIEREN
+        </button>
         <button className="nd-menu-secondary compact" onClick={onSettings}>EINSTELLUNGEN</button>
       </section>
     </main>

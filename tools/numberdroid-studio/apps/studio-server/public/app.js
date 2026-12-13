@@ -5024,6 +5024,7 @@ function markRoomPreviewResourceFailed({ digest, bindingKey, requestId, rootOwne
   if (transitioned === preview) return;
   state.roomUi.preview = transitioned;
   rootElement.dataset.roomPreviewState = state.roomUi.preview.status;
+  rootElement.querySelector('[data-room-playtest]')?.remove();
   const status = rootElement.querySelector('[data-preview-load-status]');
   if (status) status.textContent = 'Some exact PNGs could not be loaded. Deterministic labeled placeholders are shown; no newer asset was substituted.';
   for (const resource of rootElement.querySelectorAll(`[data-preview-digest="${digest}"]`)) resource.setAttribute('visibility', 'hidden');
@@ -5188,6 +5189,74 @@ function renderRoomViewSwitch(variant) {
   navigation.append(description); return navigation;
 }
 
+function roomPlaytestControls(variant, binding, preview) {
+  const row = document.createElement('div');
+  row.className = 'room-preview-actions';
+  row.dataset.roomPlaytest = '';
+  const button = document.createElement('button');
+  button.type = 'button';
+  button.dataset.downloadPlaytest = '';
+  button.textContent = 'Download playtest';
+  const note = document.createElement('span');
+  note.className = 'room-view-description';
+  note.setAttribute('role', 'status');
+  row.append(button, note);
+
+  function blocked() {
+    if (state.uiMode !== 'local' || !state.agentAccessCsrf || state.workspace !== 'rooms'
+        || state.roomUi.view !== 'preview' || state.roomUi.preview !== preview || preview.status !== 'READY'
+        || state.roomUi.selectedRoomVariantId !== binding.roomVariantId || state.project?.projectId !== binding.projectId
+        || state.project.revision !== binding.projectRevision) return 'Reopen the saved room preview.';
+    if (roomMoveTools.hasPending() || roomMoveTools.isLocked() || state.roomMutationPending
+        || roomSurfaceTools.hasUnresolved() || roomSurfaceTools.isLocked()
+        || state.roomUi.pendingPlacementAdd || state.roomUi.dirty || state.roomUi.shapeDraft?.dirty
+        || state.roomUi.shapeConflict || state.roomUi.conflict) return 'Resolve pending room changes first.';
+    if (variant.findings.some(f => f.severity === 'ERROR')) return 'Fix the saved room errors first.';
+    if (!roomPinnedAssetsReady(variant)) return state.roomUi.pinnedAssets.status === 'loading'
+      ? 'Waiting for exact saved assets.' : 'Retry loading the missing room assets first.';
+    return '';
+  }
+  const reason = blocked();
+  button.disabled = Boolean(reason);
+  note.textContent = reason || 'Open the .sfroom file in the game to test movement. Includes the saved room image and blocking grid.';
+  button.addEventListener('click', async event => {
+    if (!event.isTrusted || button.disabled || blocked()) return;
+    button.disabled = true;
+    note.textContent = 'Preparing the saved room…';
+    const signal = AbortSignal.timeout(30_000);
+    try {
+      const { playtestManifest, renderPlaytest } = await import('./room-playtest.js');
+      if (!row.isConnected || blocked()) return;
+      const manifest = playtestManifest(preview.scene, variant, exactRoomAsset);
+      const file = await renderPlaytest(preview.scene, manifest, roomPreviewImageMatrix, signal);
+      if (!row.isConnected || blocked()) return;
+      // Check the server head again after the asynchronous image work. The
+      // exact read rejects concurrent saves even before the next UI refresh.
+      const current = await api(binding.path, { signal, cache: 'no-store', redirect: 'error' });
+      assertRoomPreviewSceneBinding(current, roomPreviewBindingCoordinates(binding));
+      if (current.source.roomContentFingerprint !== manifest.fingerprint) throw new Error();
+      if (!row.isConnected || blocked()) return;
+      const link = document.createElement('a');
+      link.href = URL.createObjectURL(file);
+      link.download = `room-v${manifest.version}-${manifest.fingerprint.slice(0, 8)}.sfroom`;
+      try {
+        link.click();
+        note.textContent = `Download started for room v${manifest.version}. Open the .sfroom file in the game.`;
+      } finally {
+        setTimeout(() => URL.revokeObjectURL(link.href), 30_000);
+      }
+    } catch (error) {
+      note.textContent = error.name === 'PlaytestError' ? error.message
+        : 'Could not verify the saved room. Reopen Studio preview and try again.';
+    } finally {
+      const issue = blocked();
+      button.disabled = Boolean(issue);
+      if (issue) note.textContent = issue;
+    }
+  });
+  return row;
+}
+
 function renderRoomStudioPreview(variant) {
   const binding = roomPreviewBinding(variant); ensureRoomPreviewLoad(binding);
   const preview = state.roomUi.preview;
@@ -5222,7 +5291,12 @@ function renderRoomStudioPreview(variant) {
   const layout = document.createElement('div'); layout.className = 'room-preview-layout';
   const stage = document.createElement('div'); stage.className = 'room-preview-stage'; stage.dataset.roomScroll = 'studio-preview';
   stage.append(renderRoomPreviewSvg(scene, binding, preview.requestId, section));
-  layout.append(stage, renderRoomPreviewObjects(scene)); section.append(status, layout);
+  layout.append(stage, renderRoomPreviewObjects(scene));
+  section.append(status);
+  if (state.uiMode === 'local' && state.agentAccessCsrf && preview.status === 'READY') {
+    section.append(roomPlaytestControls(variant, binding, preview));
+  }
+  section.append(layout);
   return section;
 }
 
@@ -8422,6 +8496,13 @@ elements['workspace-content'].addEventListener('click', async (event) => {
     if (state.roomUi.activeTool !== 'SELECT' && control.closest('[data-room-board]')) return;
     state.roomUi.selectedPlacementId = control.dataset.placementId; clearRoomPaletteAsset(); state.roomUi.selectedConnectorId = null;
     state.roomUi.selectedFinding = null; state.roomUi.placementHover = null; state.roomUi.placementRotation = 0;
+    // A selected canvas object should expose its move and rotate controls,
+    // even if the room opened on Purpose & settings. Keep the existing draft.
+    if (state.roomUi.activeTool === 'SELECT' && state.roomUi.dockPanel !== 'tool') {
+      state.roomUi.dockPanel = 'tool';
+      renderWorkspace({ preserveRoomDraft: true });
+      return;
+    }
     if (roomMoveTools.hasPending()) renderRoomMoveDisplay(); else renderWorkspace({ preserveRoomDraft: true }); return;
   }
   if (action === 'connector-select') { state.roomUi.selectedConnectorId = control.dataset.connectorId; state.roomUi.selectedPlacementId = null; state.roomUi.selectedFinding = null; clearRoomPaletteAsset(); renderWorkspace({ preserveRoomDraft: true }); return; }
